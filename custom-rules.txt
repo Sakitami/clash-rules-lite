@@ -102,3 +102,4 @@ payload:
   - DOMAIN-SUFFIX,purelymail.com
   - DOMAIN-SUFFIX,srcloud.art
   - DOMAIN-SUFFIX,pingziyun.top
+  - DOMAIN-SUFFIX,dcard.tw
