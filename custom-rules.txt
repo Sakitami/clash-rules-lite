@@ -103,3 +103,4 @@ payload:
   - DOMAIN-SUFFIX,srcloud.art
   - DOMAIN-SUFFIX,pingziyun.top
   - DOMAIN-SUFFIX,dcard.tw
+  - DOMAIN-SUFFIX,kindlemodding.org
