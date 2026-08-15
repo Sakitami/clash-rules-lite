@@ -104,3 +104,6 @@ payload:
   - DOMAIN-SUFFIX,pingziyun.top
   - DOMAIN-SUFFIX,dcard.tw
   - DOMAIN-SUFFIX,kindlemodding.org
+  - DOMAIN-KEYWORD,z-lib
+  - DOMAIN-KEYWORD,1lib
+  - DOMAIN-KEYWORD,z-library
