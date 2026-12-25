@@ -113,6 +113,8 @@ payload:
   - DOMAIN-SUFFIX,iterm2.com
   - DOMAIN-SUFFIX,aurorasilicon.org
   - DOMAIN-SUFFIX,githubusercontent.com
+  - DOMAIN-SUFFIX,omarchy.org,PROXY
+  - DOMAIN-SUFFIX,archlinuxarm.org,PROXY
   - DOMAIN-KEYWORD,apple.com.edgekey.net
   - IP-CIDR,17.188.128.0/18,no-resolve
   - IP-CIDR,17.188.20.0/23,no-resolve
