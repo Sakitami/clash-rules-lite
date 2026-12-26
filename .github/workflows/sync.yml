@@ -46,3 +46,20 @@ jobs:
           git commit -m "Update rules"
           git push
         fi
+    - name: Upload generated rules to MinIO
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.MINIO_ACCESS_KEY }}
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.MINIO_SECRET_KEY }}
+        AWS_DEFAULT_REGION: us-east-1
+        AWS_EC2_METADATA_DISABLED: "true"
+        AWS_CONFIG_FILE: ${{ runner.temp }}/minio-aws-config
+      run: |
+        set -Eeuo pipefail
+        if [[ -z "$AWS_ACCESS_KEY_ID" || -z "$AWS_SECRET_ACCESS_KEY" ]]; then
+          echo "::error::Configure MINIO_ACCESS_KEY and MINIO_SECRET_KEY in GitHub Actions secrets."
+          exit 1
+        fi
+        printf '[default]\ns3 =\n  addressing_style = path\n' > "$AWS_CONFIG_FILE"
+        aws s3 cp ./rule/ s3://redmple-scripts/clash-rules/rule/ \
+          --recursive --exclude "*" --include "*.json" --include "*.srs" \
+          --endpoint-url https://minos-s3.redmple.cc

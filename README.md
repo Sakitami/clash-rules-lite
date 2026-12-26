@@ -11,18 +11,18 @@
   </p>
  
   <p align="center">
-    <a href="https://github.com/Sakitami/clash-rules-lite/blob/main/proxy-rules.txt">代理规则列表</a> |
+    <a href="https://github.com/Sakitami/clash-rules-lite/blob/main/gfw-rules.txt">代理规则列表</a> |
     <a href="https://github.com/Sakitami/clash-rules-lite/blob/main/microsoft-rules.txt">微软服务规则列表</a> |
-    <a href="https://github.com/Sakitami/clash-rules-lite/blob/main/blacklist-rules.txt">黑名单规则列表</a>
+    <a href="https://github.com/Sakitami/clash-rules-lite/blob/main/ad-rules.txt">广告规则列表</a>
   </p>
 
 </p>
 
 <p>
   <pre align="center">
-  https://cdn.jsdelivr.net/gh/Sakitami/clash-rules-lite@release/proxy-rules.txt    
-  https://cdn.jsdelivr.net/gh/Sakitami/clash-rules-lite@release/microsoft-rules.txt
-  https://cdn.jsdelivr.net/gh/Sakitami/clash-rules-lite@release/blacklist-rules.txt</pre>
+  https://minos-s3.redmple.cc/redmple-scripts/clash-rules/gfw-rules.txt
+  https://minos-s3.redmple.cc/redmple-scripts/clash-rules/microsoft-rules.txt
+  https://minos-s3.redmple.cc/redmple-scripts/clash-rules/ad-rules.txt</pre>
 </p>
 <p align="center">
 已稳定使用2年的机场推荐：https://sspcloud.net/#/register?code=4L83QEU9
@@ -32,13 +32,13 @@
 + Clash 默认的GFW代理规则内容太多，使用过程中明显感觉到有延迟
 + 本工具的想法是代理规则一边用一边添加，毕竟我们访问的网站应该很有限
 + 该工具的目的是删除不必要的代理规则，方便用户自定义代理的内容
-+ 代理规则放在github仓库中方便多设备同步，只需编辑[rules.txt](https://github.com/Sakitami/clash-rules-lite/blob/main/rules.txt)即可
-+ 当用户更新规则后，使用Github Actions自动将规则缓存到免费CDN上 
++ 代理规则放在 GitHub 仓库中方便多设备同步，编辑对应的 `*-rules.txt` 即可
++ 更新后 GitHub Actions 会发布规则到公共存储桶，同时保留 GitHub Release 和 jsDelivr
 + 用户在 github 上更新规则后，在 clash 的 providers 上点击刷新即可拉取更新
 
 
 ### 如何自定义
-1. fork 本仓库：[Fork zhanyeye/clash-rules-lite](https://github.com/zhanyeye/clash-rules-lite/fork) 
+1. fork 本仓库：[Fork Sakitami/clash-rules-lite](https://github.com/Sakitami/clash-rules-lite/fork)
 2. 触发 GitHub Action 中的 `Generate Rules for Clash` 工作流
 3. 编辑 `xx-rules.txt` 以自定义规则
 4. 在对应的 Clash 上刷新配置文件
@@ -58,8 +58,13 @@
 
 
 Tips:
-> a. 可通过访问进行验证 `https://cdn.jsdelivr.net/gh/{你的GITHUB用户名}/clash-rules-lite@release/`   
-> c. **该仓中以 rules.txt 结尾的文件，都会缓存到 jsdelivr CDN中，可以自定义！**    
+> 本仓库的 TXT 规则地址为 `https://minos-s3.redmple.cc/redmple-scripts/clash-rules/<文件名>`；生成的 sing-box 文件位于 `https://minos-s3.redmple.cc/redmple-scripts/clash-rules/rule/<文件名>.json` 或 `.srs`。
+>
+> 原有 jsDelivr 渠道仍可使用：`https://cdn.jsdelivr.net/gh/Sakitami/clash-rules-lite@release/<文件名>`。Fork 用户应使用自己的发布地址。
+
+### 配置 MinIO 发布
+
+在仓库的 **Settings → Secrets and variables → Actions** 中自行添加 `MINIO_ACCESS_KEY` 和 `MINIO_SECRET_KEY`。这两个工作流分别上传 TXT 和生成的 JSON/SRS；凭证未配置或上传失败时工作流会报错。桶 `redmple-scripts` 中的 `clash-rules/` 对象必须允许公共读取，客户端才能通过上述 URL 访问。首次成功发布后链接才可使用。
 
 
 ### 在 Clash Desktop 中生效
@@ -81,7 +86,7 @@ Tips:
 
 
 
-2. 在你复制的 `local` 配置中，修改配置如下，注意 `proxies`, `proxy-groups` 和 `{YOUR-GITHUB-USERNAME}` 修改为你的配置（加粗的部分）
+2. 在你复制的 `local` 配置中，修改配置如下，注意 `proxies` 和 `proxy-groups` 修改为你的配置（加粗的部分）。规则 URL 指向本仓库的公共桶。
 
 
 <pre><code> 
@@ -112,19 +117,19 @@ rule-providers:
   Proxy:
     type: http
     behavior: classical
-    url: "https://cdn.jsdelivr.net/gh/zhanyeye/clash-rules-lite@release/proxy-rules.txt"
+    url: "https://minos-s3.redmple.cc/redmple-scripts/clash-rules/gfw-rules.txt"
     path: ./providers/rule-proxy.yaml
     interval: 86400
   Microsoft:
     type: http
     behavior: classical
-    url: "https://cdn.jsdelivr.net/gh/zhanyeye/clash-rules-lite@release/microsoft-rules.txt"
+    url: "https://minos-s3.redmple.cc/redmple-scripts/clash-rules/microsoft-rules.txt"
     path: ./providers/rule-microsoft.yaml
     interval: 86400
   Backlist:
     type: http
     behavior: classical
-    url: "https://cdn.jsdelivr.net/gh/zhanyeye/clash-rules-lite@release/blacklist-rules.txt"
+    url: "https://minos-s3.redmple.cc/redmple-scripts/clash-rules/ad-rules.txt"
     path: ./providers/rule-backlist.yaml
     interval: 86400 
 
@@ -150,7 +155,7 @@ rule-providers:
 > OpenWrt 是一个软路由系统，如果你没有用到，请忽略”
 
 需要更新配置文件的`rules`和 `rule-providers`, 注意：
-+ 用户名需要替换成用户自己的!!!
++ 规则 URL 可按需替换为自己的发布地址
 + rules 中所属的group需要替换成自己的 `proxy-groups`!!!
 ```
 rules:
@@ -163,19 +168,19 @@ rule-providers:
   Proxy:
     type: http
     behavior: classical
-    url: "https://cdn.jsdelivr.net/gh/zhanyeye/clash-rules-lite@release/proxy-rules.txt"
+    url: "https://minos-s3.redmple.cc/redmple-scripts/clash-rules/gfw-rules.txt"
     path: ./providers/rule-proxy.yaml
     interval: 86400
   Microsoft:
     type: http
     behavior: classical
-    url: "https://cdn.jsdelivr.net/gh/zhanyeye/clash-rules-lite@release/microsoft-rules.txt"
+    url: "https://minos-s3.redmple.cc/redmple-scripts/clash-rules/microsoft-rules.txt"
     path: ./providers/rule-microsoft.yaml
     interval: 86400
   Backlist:
     type: http
     behavior: classical
-    url: "https://cdn.jsdelivr.net/gh/zhanyeye/clash-rules-lite@release/blacklist-rules.txt"
+    url: "https://minos-s3.redmple.cc/redmple-scripts/clash-rules/ad-rules.txt"
     path: ./providers/rule-backlist.yaml
     interval: 86400 
 ```
@@ -185,7 +190,7 @@ rule-providers:
 
 
 ### 自定义代理规则
-+ 修改代码仓中以 rule.txt 结尾的文件即可, 也可以自己新增以rule.txt结尾的配置，都会生效
++ 修改代码仓中以 `rules.txt` 结尾的文件，也可以自行新增同类文件
 + 修改后需要在clash中刷新，并重启clash才能生效
 
 > clash desktop 中刷新操作
