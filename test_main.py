@@ -59,6 +59,52 @@ class RuleConversionTests(unittest.TestCase):
             main.parse_list_file(self.link, str(self.output))
         self.assertEqual(self.read_rules(), [{"ip_cidr": ["2403:300:a42::/48"]}])
 
+    def test_domain_aliases_ignore_trailing_policy_fields(self):
+        payload = {
+            "payload": [
+                "DOMAIN,exact.example,PROXY",
+                "HOST,host.example,DIRECT",
+                "host,lower.example,PROXY,extra",
+                "DOMAIN-SUFFIX,suffix.example,PROXY",
+                "HOST-SUFFIX,host-suffix.example,DIRECT",
+                "DOMAIN-KEYWORD,keyword,PROXY",
+                "HOST-KEYWORD,hostkeyword,DIRECT",
+                "host-keyword,lowerkeyword,PROXY",
+                r"DOMAIN-REGEX,^test[0-9]{1,3}\.example$",
+            ]
+        }
+        with patch.object(main, "read_yaml_from_url", return_value=payload), \
+             patch.object(main.subprocess, "run", side_effect=self.compile_rule):
+            main.parse_list_file(self.link, str(self.output))
+
+        rules = {key: value for rule in self.read_rules() for key, value in rule.items()}
+        self.assertEqual(set(rules["domain"]), {"exact.example", "host.example", "lower.example"})
+        self.assertEqual(set(rules["domain_suffix"]), {"suffix.example", "host-suffix.example"})
+        self.assertEqual(set(rules["domain_keyword"]), {"keyword", "hostkeyword", "lowerkeyword"})
+        self.assertEqual(rules["domain_regex"], [r"^test[0-9]{1,3}\.example$"])
+
+    def test_csv_domain_alias_ignores_trailing_policy(self):
+        frame = pd.DataFrame(
+            [["HOST-SUFFIX", "suffix.example", "PROXY", None, None]],
+            columns=["pattern", "address", "other", "other2", "other3"],
+        )
+        with patch.object(main, "read_yaml_from_url", side_effect=yaml.YAMLError("not YAML")), \
+             patch.object(main.pd, "read_csv", return_value=frame), \
+             patch.object(main.subprocess, "run", side_effect=self.compile_rule):
+            main.parse_list_file(self.link, str(self.output))
+        self.assertEqual(self.read_rules(), [{"domain_suffix": ["suffix.example"]}])
+
+    def test_actual_custom_rule_suffixes(self):
+        payload = yaml.safe_load(Path("custom-rules.txt").read_text())
+        with patch.object(main, "read_yaml_from_url", return_value=payload), \
+             patch.object(main.subprocess, "run", side_effect=self.compile_rule):
+            main.parse_list_file(self.link, str(self.output))
+        rules = {key: value for rule in self.read_rules() for key, value in rule.items()}
+        suffixes = rules["domain_suffix"]
+        self.assertIn("omarchy.org", suffixes)
+        self.assertIn("archlinuxarm.org", suffixes)
+        self.assertFalse(any("," in suffix for suffix in suffixes))
+
     def test_download_errors_are_not_retried_as_csv(self):
         with patch.object(main.requests, "get", side_effect=requests.ConnectionError("offline")), \
              patch.object(main.pd, "read_csv") as csv, \

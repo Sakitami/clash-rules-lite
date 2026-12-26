@@ -99,6 +99,8 @@ def parse_and_convert_to_dataframe(link):
                             pattern = 'DOMAIN'
                 else:
                     pattern, address = item.split(',', 1)
+                    if MAP_DICT.get(pattern.strip()) in ('domain', 'domain_suffix', 'domain_keyword'):
+                        address = address.split(',', 1)[0]
                 rows.append({'pattern': pattern.strip(), 'address': address.strip(), 'other': None})
             df = pd.DataFrame(rows, columns=['pattern', 'address', 'other'])
     else:
