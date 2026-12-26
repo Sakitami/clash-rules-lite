@@ -29,7 +29,11 @@ jobs:
         python -m pip install --upgrade pip
         pip install pandas requests pyyaml
     - name: Run script
-      run: python ../main.py
+      run: |
+        mkdir "$RUNNER_TEMP/generated-rules"
+        RULE_OUTPUT_DIR="$RUNNER_TEMP/generated-rules" python ../main.py
+        cp "$RUNNER_TEMP/generated-rules/"*.json ./
+        cp "$RUNNER_TEMP/generated-rules/"*.srs ./
       working-directory: ./rule/
     - name: Commit and push config.json
       run: |
@@ -60,6 +64,6 @@ jobs:
           exit 1
         fi
         printf '[default]\ns3 =\n  addressing_style = path\n' > "$AWS_CONFIG_FILE"
-        aws s3 cp ./rule/ s3://redmple-scripts/clash-rules/rule/ \
+        aws s3 cp "$RUNNER_TEMP/generated-rules/" s3://redmple-scripts/clash-rules/rule/ \
           --recursive --exclude "*" --include "*.json" --include "*.srs" \
           --endpoint-url https://minos-s3.redmple.cc

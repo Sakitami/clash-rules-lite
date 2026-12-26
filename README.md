@@ -66,6 +66,8 @@ Tips:
 
 在仓库的 **Settings → Secrets and variables → Actions** 中自行添加 `MINIO_ACCESS_KEY` 和 `MINIO_SECRET_KEY`。这两个工作流分别上传 TXT 和生成的 JSON/SRS；凭证未配置或上传失败时工作流会报错。桶 `redmple-scripts` 中的 `clash-rules/` 对象必须允许公共读取，客户端才能通过上述 URL 访问。首次成功发布后链接才可使用。
 
+转换 sing-box 规则时会移除 Clash IP-CIDR 规则中的 `no-resolve` 附加参数，保留 CIDR。`no-resolve` 避免匹配时主动触发 DNS 解析，但仍可匹配已解析的地址；sing-box 规则集没有逐条完全等价的选项，因此转换后 DNS 行为可能不同。下载、转换或编译失败会中止更新和上传；本次成功生成的文件才会上传，桶里已有对象不会自动删除。
+
 
 ### 在 Clash Desktop 中生效
 

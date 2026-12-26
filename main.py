@@ -6,6 +6,8 @@ import json
 import requests
 import yaml
 import ipaddress
+import subprocess
+import tempfile
 
 # 映射字典
 MAP_DICT = {'DOMAIN-SUFFIX': 'domain_suffix', 'HOST-SUFFIX': 'domain_suffix', 'DOMAIN': 'domain', 'HOST': 'domain', 'host': 'domain',
@@ -15,7 +17,7 @@ MAP_DICT = {'DOMAIN-SUFFIX': 'domain_suffix', 'HOST-SUFFIX': 'domain_suffix', 'D
             'SRC-PORT': 'source_port', "URL-REGEX": "domain_regex", "DOMAIN-REGEX": "domain_regex"}
 
 def read_yaml_from_url(url):
-    response = requests.get(url)
+    response = requests.get(url, timeout=30)
     response.raise_for_status()
     yaml_data = yaml.safe_load(response.text)
     return yaml_data
@@ -68,13 +70,20 @@ def parse_and_convert_to_dataframe(link):
     if link.endswith('.yaml') or link.endswith('.txt'):
         try:
             yaml_data = read_yaml_from_url(link)
+        except yaml.YAMLError:
+            return read_list_from_url(link)
+        else:
             rows = []
-            if not isinstance(yaml_data, str):
-                items = yaml_data.get('payload', [])
-            else:
+            if isinstance(yaml_data, dict):
+                items = yaml_data['payload']
+                if not isinstance(items, list):
+                    raise ValueError(f"Expected a payload list in {link}")
+            elif isinstance(yaml_data, str):
                 lines = yaml_data.splitlines()
                 line_content = lines[0]
                 items = line_content.split()
+            else:
+                raise ValueError(f"Expected rules in {link}")
             for item in items:
                 address = item.strip("'")
                 if ',' not in item:
@@ -90,15 +99,25 @@ def parse_and_convert_to_dataframe(link):
                             pattern = 'DOMAIN'
                 else:
                     pattern, address = item.split(',', 1)
-                if pattern == "IP-CIDR" and "no-resolve" in address:
-                    address = address.split(',', 1)[0]
                 rows.append({'pattern': pattern.strip(), 'address': address.strip(), 'other': None})
             df = pd.DataFrame(rows, columns=['pattern', 'address', 'other'])
-        except:
-            df, rules = read_list_from_url(link)
     else:
         df, rules = read_list_from_url(link)
     return df, rules
+
+def normalize_cidr(address):
+    parts = address.split(',')
+    cidr = parts[0].strip()
+    if any(part.strip().lower() != 'no-resolve' for part in parts[1:]):
+        raise ValueError(f"Unsupported CIDR option: {address}")
+    ipaddress.ip_network(cidr, strict=False)
+    return cidr
+
+def normalize_cidr_row(row):
+    parts = [row['address']]
+    parts.extend(str(row[column]) for column in ('other', 'other2', 'other3')
+                 if column in row and pd.notna(row[column]) and str(row[column]).strip())
+    return normalize_cidr(','.join(parts))
 
 # 对字典进行排序，含list of dict
 def sort_dict(obj):
@@ -122,6 +141,11 @@ def parse_list_file(link, output_directory):
         df = df[df['pattern'].isin(MAP_DICT.keys())].reset_index(drop=True)  # 删除不在字典中的pattern
         df = df.drop_duplicates().reset_index(drop=True)  # 删除重复行
         df['pattern'] = df['pattern'].replace(MAP_DICT)  # 替换pattern为字典中的值
+        if df.empty:
+            raise ValueError("No supported rules found")
+        cidr_rows = df['pattern'].isin(['ip_cidr', 'source_ip_cidr'])
+        if cidr_rows.any():
+            df.loc[cidr_rows, 'address'] = df.loc[cidr_rows].apply(normalize_cidr_row, axis=1)
         os.makedirs(output_directory, exist_ok=True)  # 创建自定义文件夹
 
         result_rules = {"version": 1, "rules": []}
@@ -149,31 +173,33 @@ def parse_list_file(link, output_directory):
 
         # 使用 output_directory 拼接完整路径
         file_name = os.path.join(output_directory, f"{os.path.basename(link).split('.')[0]}.json")
-        with open(file_name, 'w', encoding='utf-8') as output_file:
-            result_rules_str = json.dumps(sort_dict(result_rules), ensure_ascii=False, indent=2)
-            result_rules_str = result_rules_str.replace('\\\\', '\\')
-            output_file.write(result_rules_str)
-
-        srs_path = file_name.replace(".json", ".srs")
-        os.system(f"sing-box rule-set compile --output {srs_path} {file_name}")
+        srs_path = os.path.splitext(file_name)[0] + ".srs"
+        with tempfile.TemporaryDirectory(dir=output_directory) as temp_dir:
+            temp_json = os.path.join(temp_dir, os.path.basename(file_name))
+            temp_srs = os.path.join(temp_dir, os.path.basename(srs_path))
+            with open(temp_json, 'w', encoding='utf-8') as output_file:
+                json.dump(sort_dict(result_rules), output_file, ensure_ascii=False, indent=2)
+            subprocess.run(['sing-box', 'rule-set', 'compile', '--output', temp_srs, temp_json], check=True)
+            if not os.path.isfile(temp_srs) or os.path.getsize(temp_srs) == 0:
+                raise RuntimeError("sing-box did not produce a compiled rule set")
+            os.replace(temp_json, file_name)
+            os.replace(temp_srs, srs_path)
         return file_name
-    except:
-        print(f'获取链接出错，已跳过：{link}')
-        pass
+    except Exception as exc:
+        raise RuntimeError(f"Failed to convert {link}") from exc
 
-# 读取 links.txt 中的每个链接并生成对应的 JSON 文件
-with open("../links.txt", 'r') as links_file:
-    links = links_file.read().splitlines()
+def main():
+    with open("../links.txt", 'r', encoding='utf-8') as links_file:
+        links = links_file.read().splitlines()
 
-links = [l for l in links if l.strip() and not l.strip().startswith("#")]
+    links = [link.strip() for link in links if link.strip() and not link.strip().startswith("#")]
+    names = [os.path.basename(link).split('.')[0] for link in links]
+    if not links or len(names) != len(set(names)):
+        raise ValueError("Rule links must be nonempty and have unique output names")
 
-output_dir = "./"
-result_file_names = []
+    output_dir = os.environ.get("RULE_OUTPUT_DIR", "./")
+    for link in links:
+        parse_list_file(link, output_directory=output_dir)
 
-for link in links:
-    result_file_name = parse_list_file(link, output_directory=output_dir)
-    result_file_names.append(result_file_name)
-
-# 打印生成的文件名
-# for file_name in result_file_names:
-    # print(file_name)
+if __name__ == '__main__':
+    main()
